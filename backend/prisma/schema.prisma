@@ -1,0 +1,263 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String          @id @default(uuid())
+  name              String
+  email             String          @unique
+  passwordHash      String
+  role              String          @default("USER") // USER, ADMIN
+  phone             String?
+  avatarUrl         String?
+  preferredCurrency String          @default("INR")
+  theme             String          @default("dark") // dark, light
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  assets            Asset[]
+  liabilities       Liability[]
+  transactions      Transaction[]
+  riskProfile       RiskProfile?
+  recommendations   Recommendation[]
+  goals             Goal[]
+  notifications     Notification[]
+  reports           Report[]
+  documents         Document[]
+  aiChats           AIChat[]
+  watchlists        Watchlist[]
+}
+
+model Asset {
+  id              String        @id @default(uuid())
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category        String        // Real Estate, Stocks, Mutual Funds, Gold, Silver, FD, PPF, EPF, NPS, Crypto, Bonds, Cash, Bank Accounts, Vehicles, Jewellery, Business, Other
+  subCategory     String?       // House, Apartment, Commercial, Land, Large Cap, Mid Cap, etc.
+  name            String        // Company name, Scheme Name, Property name
+  symbol          String?       // NSE/BSE Symbol or Ticker
+  quantity        Float         @default(1.0)
+  buyPrice        Float
+  currentPrice    Float
+  purchaseDate    DateTime
+  institutionName String?       // Bank, Brokerage, Fund House
+  accountNumber   String?
+  notes           String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  transactions    Transaction[]
+  documents       Document[]
+}
+
+model Liability {
+  id                String        @id @default(uuid())
+  userId            String
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category          String        // Home Loan, Car Loan, Education Loan, Credit Cards, Personal Loan, Business Loan, Mortgage, Other
+  name              String
+  lenderName        String        // Bank Name / Lender
+  originalAmount    Float
+  outstandingAmount Float
+  interestRate      Float         // Annual %
+  monthlyEmi        Float
+  startDate         DateTime
+  endDate           DateTime?
+  notes             String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  transactions      Transaction[]
+  documents         Document[]
+}
+
+model Transaction {
+  id              String     @id @default(uuid())
+  userId          String
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assetId         String?
+  asset           Asset?     @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  liabilityId     String?
+  liability       Liability? @relation(fields: [liabilityId], references: [id], onDelete: SetNull)
+  type            String     // BUY, SELL, DIVIDEND, INTEREST, EMI, RENT, SALARY, EXPENSE, TRANSFER
+  category        String
+  amount          Float
+  quantity        Float?
+  pricePerUnit    Float?
+  transactionDate DateTime
+  description     String?
+  referenceId     String?
+  createdAt       DateTime   @default(now())
+}
+
+model RiskProfile {
+  id                    String   @id @default(uuid())
+  userId                String   @unique
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  age                   Int
+  occupation            String?
+  annualIncome          Float
+  dependents            Int      @default(0)
+  monthlyExpenses       Float
+  investmentHorizon     String   // Short Term (<3 yrs), Medium Term (3-7 yrs), Long Term (7+ yrs)
+  emergencyFundMonths   Int      @default(0)
+  pastExperience        String   // None, Beginner, Intermediate, Advanced
+  marketCrashReaction   String   // Sell All, Sell Some, Hold, Buy More
+  investmentObjective   String   // Capital Preservation, Income Generation, Balanced Growth, Aggressive Growth
+  liquidityRequirement  String   // High, Medium, Low
+  expectedReturns       Float    // Percentage
+  riskAppetite          String   // Low, Moderate, High, Very High
+  riskScore             Int      // 0 to 100
+  riskCategory          String   // Conservative, Moderate, Aggressive, Very Aggressive
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+model Recommendation {
+  id                         String   @id @default(uuid())
+  userId                     String?  // Null if global system recommendation
+  user                       User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assetClass                 String   // Stocks, Mutual Funds, ETFs, Gold, Debt, International, Index, Sector, Small Cap, Mid Cap, Large Cap
+  title                      String
+  symbol                     String?
+  whyRecommended             String
+  riskLevel                  String   // Low, Moderate, High, Very High
+  expectedReturn             Float    // Expected annual return %
+  volatility                 String   // Low, Medium, High
+  investmentHorizon          String   // e.g., 3-5 Years, 5+ Years
+  pros                       String   // JSON serialized string array of pros
+  cons                       String   // JSON serialized string array of cons
+  suggestedAllocationPercent Float
+  confidenceScore            Int      // 0 to 100
+  alternativeOptions         String   // JSON serialized string array of alternatives
+  currentPrice               Float?
+  targetPrice                Float?
+  createdAt                  DateTime @default(now())
+}
+
+model Goal {
+  id                      String   @id @default(uuid())
+  userId                  String
+  user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category                String   // House, Car, Education, Wedding, Emergency Fund, Travel, Retirement, Business, Child Education
+  title                   String
+  targetAmount            Float
+  currentAmount           Float    @default(0)
+  targetDate              DateTime
+  expectedInflationRate   Float    @default(6.00)
+  expectedReturnRate      Float    @default(12.00)
+  monthlySipRequired      Float
+  probabilityOfSuccess    Int      // 0 to 100
+  recommendedEquityPercent Float
+  recommendedDebtPercent   Float
+  recommendedGoldPercent   Float
+  isCompleted             Boolean  @default(false)
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      String   @default("INFO") // INFO, WARNING, ALERT, SUCCESS, RECOMMENDATION
+  isRead    Boolean  @default(false)
+  link      String?
+  createdAt DateTime @default(now())
+}
+
+model Report {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  reportType  String   // Net Worth, Tax Report, Capital Gains, Asset Allocation, Liabilities, Cash Flow, Portfolio Summary, Annual Report
+  format      String   // PDF, EXCEL, CSV, JSON
+  fileUrl     String?
+  summaryJson String?  // JSON string containing summarized metrics
+  generatedAt DateTime @default(now())
+}
+
+model Document {
+  id          String     @id @default(uuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assetId     String?
+  asset       Asset?     @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  liabilityId String?
+  liability   Liability? @relation(fields: [liabilityId], references: [id], onDelete: SetNull)
+  title       String
+  fileName    String
+  fileType    String?    // application/pdf, image/png, etc.
+  fileSize    Int?       // Bytes
+  filePath    String
+  uploadedAt  DateTime   @default(now())
+}
+
+model AIChat {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sender      String   // USER, AI
+  message     String
+  contextTags String?  // JSON string array e.g. '["portfolio_health", "tax"]'
+  createdAt   DateTime @default(now())
+}
+
+model Watchlist {
+  id              String   @id @default(uuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name            String   @default("My Watchlist")
+  symbol          String
+  assetName       String
+  assetType       String   // STOCK, MUTUAL_FUND, CRYPTO, COMMODITY
+  targetBuyPrice  Float?
+  targetSellPrice Float?
+  notes           String?
+  createdAt       DateTime @default(now())
+
+  @@unique([userId, symbol])
+}
+
+model MarketDataCache {
+  symbol            String   @id
+  name              String
+  assetType         String   // STOCK, MUTUAL_FUND, CRYPTO, INDEX, COMMODITY
+  currentPrice      Float
+  previousClose     Float
+  high52Week        Float?
+  low52Week         Float?
+  marketCap         Float?
+  peRatio           Float?
+  eps               Float?
+  dividendYield     Float?
+  roe               Float?
+  debtToEquity      Float?
+  revenueGrowth     Float?
+  profitGrowth      Float?
+  rsi14             Float?
+  macd              Float?
+  movingAverage50   Float?
+  movingAverage200  Float?
+  volume            Float?
+  aiSummaryRating   String   @default("HOLD") // BUY, STRONG BUY, HOLD, SELL, STRONG SELL
+  aiSummaryText     String?
+  nav               Float?   // For Mutual Funds
+  expenseRatio      Float?   // For Mutual Funds
+  fundManager       String?
+  alpha             Float?
+  beta              Float?
+  sharpeRatio       Float?
+  sortinoRatio      Float?
+  aum               Float?
+  riskometer        String?  // Low, Moderate, High, Very High
+  lastUpdated       DateTime @default(now())
+}
